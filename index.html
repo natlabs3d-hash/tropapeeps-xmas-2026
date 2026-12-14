@@ -54,11 +54,13 @@ dialog button, dialog a { padding: 8px 12px; }
 .js .pop.in { animation: pop .7s cubic-bezier(.2,1.6,.4,1) both; animation-delay: var(--d, 0s); }
 @keyframes pop { from { opacity: 0; transform: translateY(40px) scale(.7); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .js .pop { opacity: 1; } .js .pop.in { animation: none; } }
-/* photo viewer eases in on open and out on close (also with Esc) */
-dialog { opacity: 0; transform: scale(.85); transition: opacity .35s ease-in-out, transform .35s ease-in-out, display .35s allow-discrete, overlay .35s allow-discrete; }
-dialog[open] { opacity: 1; transform: none; }
-@starting-style { dialog[open] { opacity: 0; transform: scale(.85); } }
-@media (prefers-reduced-motion: reduce) { dialog { transition: none; } }
+/* only the photo moves; the background and buttons just fade */
+dialog { background: transparent; transition: background-color .3s ease; }
+dialog::backdrop { background: transparent; }
+dialog.lit { background: #f5f5f5; }
+dialog #close, dialog .bar { opacity: 0; transition: opacity .3s ease; }
+dialog.lit #close, dialog.lit .bar { opacity: 1; }
+#big { width: 100%; height: 100%; max-width: 1200px; max-height: 1200px; object-fit: contain; will-change: transform; }
 dialog > img { grid-area: 1 / 1; }
 #close, dialog .bar { z-index: 1; }
 </style>
@@ -115,7 +117,7 @@ P.forEach(([n, r], i) => {
   b.className = 'ph';
   b.style.setProperty('--r', r);
   b.innerHTML = `<img loading="lazy" src="images/thumbnails/${n}.jpg" alt="Photo ${i + 1}">`;
-  b.onclick = () => show(i);
+  b.onclick = () => zoomOpen(i);
   $('grid').append(b);
 });
 
@@ -126,7 +128,38 @@ function show(i) {
   $('big').alt = `Photo ${cur + 1}`;
   $('dl').href = `images/full/${n}.jpg`;
   $('count').textContent = `${cur + 1} of ${P.length}`;
-  if (!$('box').open) $('box').showModal();
+  if (!$('box').open) { $('box').showModal(); $('box').offsetWidth; $('box').classList.add('lit'); }
+}
+
+// transform that puts the big photo exactly over its thumbnail
+function overThumb(i) {
+  const t = document.querySelectorAll('.ph')[i].getBoundingClientRect(), b = $('big').getBoundingClientRect();
+  const w = Math.min(b.width, b.height * P[i][1]);
+  return `translate(${t.x + t.width / 2 - b.x - b.width / 2}px, ${t.y + t.height / 2 - b.y - b.height / 2}px) scale(${t.width / w})`;
+}
+const ms = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320;
+
+// open with the already loaded thumbnail so there is no wait, then sharpen
+function zoomOpen(i) {
+  show(i);
+  const big = $('big'), large = big.getAttribute('src');
+  big.src = `images/thumbnails/${P[i][0]}.jpg`;
+  const grow = big.animate({ transform: [overThumb(i), 'none'] }, { duration: ms(), easing: 'cubic-bezier(.3,0,.2,1)' });
+  const full = new Image();
+  full.src = large;
+  Promise.all([full.decode(), grow.finished]).then(() => { if (cur === i && $('box').open) big.src = large; }).catch(() => {});
+}
+
+let closing = false;
+function zoomClose() {
+  if (closing) return;
+  closing = true;
+  stop();
+  const tile = document.querySelectorAll('.ph')[cur], r = tile.getBoundingClientRect();
+  if (r.top < 70 || r.bottom > innerHeight) tile.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const shrink = $('big').animate({ transform: ['none', overThumb(cur)] }, { duration: ms(), easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' });
+  $('box').classList.remove('lit');
+  shrink.onfinish = () => { $('box').close(); shrink.cancel(); closing = false; };
 }
 let run = 0;
 const ghosts = () => document.querySelectorAll('.ghost').forEach(g => g.remove());
@@ -161,8 +194,9 @@ async function slide(i, id) {
 }
 $('prev').onclick = () => { stop(); show(cur - 1); };
 $('next').onclick = () => { stop(); show(cur + 1); };
-$('close').onclick = () => $('box').close();
-$('box').onclose = stop;
+$('close').onclick = zoomClose;
+$('box').oncancel = e => { e.preventDefault(); zoomClose(); };
+$('box').onclose = () => { stop(); $('box').classList.remove('lit'); };
 $('box').onkeydown = e => { if (e.key === 'ArrowLeft') $('prev').click(); if (e.key === 'ArrowRight') $('next').click(); };
 $('play').onclick = () => { stop(); slide(0, run); };
 $('share').onclick = () => {
