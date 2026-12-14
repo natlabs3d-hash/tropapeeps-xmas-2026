@@ -48,6 +48,12 @@ dialog .bar { position: fixed; bottom: 10px; left: 0; right: 0; display: flex; j
 dialog button, dialog a { padding: 8px 12px; }
 #close { position: fixed; top: 8px; right: 12px; font-size: 24px; }
 @media (max-width: 600px) { :root { --row: 130px; } }
+.avatar { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; }
+/* pop up each time it scrolls into view */
+.js .pop { opacity: 0; }
+.js .pop.in { animation: pop .7s cubic-bezier(.2,1.6,.4,1) both; animation-delay: var(--d, 0s); }
+@keyframes pop { from { opacity: 0; transform: translateY(40px) scale(.7); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .js .pop { opacity: 1; } .js .pop.in { animation: none; } }
 </style>
 </head>
 <body>
@@ -59,11 +65,12 @@ dialog button, dialog a { padding: 8px 12px; }
   <span class="spark" style="left:6%;top:30%;font-size:18px;animation-delay:2s">✦</span>
   <span class="spark" style="right:7%;top:9%;font-size:16px;animation-delay:1s">✦</span>
   <span class="spark" style="right:14%;top:74%;font-size:26px;animation-delay:2.4s">✦</span>
-  <p class="brand">NEKDAW_FILMS</p>
-  <div class="joy" role="img" aria-label="Joy"><span>J</span><img src="images/large/IMG_6961.jpg" alt=""><span>Y</span></div>
-  <p class="date">December 13th, 2026</p>
-  <h1>Tropapeeps Christmas Party 2026</h1>
-  <div class="btns">
+  <img class="avatar pop" src="images/avatar.jpg" alt="NEKDAW_FILMS" onerror="this.remove()">
+  <p class="brand pop" style="--d:.1s">NEKDAW_FILMS</p>
+  <div style="--d:.2s" class="joy pop" role="img" aria-label="Joy"><span>J</span><img src="images/large/IMG_6961.jpg" alt=""><span>Y</span></div>
+  <p class="date pop" style="--d:.3s">December 13th, 2026</p>
+  <h1 class="pop" style="--d:.4s">Tropapeeps Christmas Party 2026</h1>
+  <div class="btns pop" style="--d:.5s">
     <a class="btn" href="#gallery">View gallery</a>
     <a class="btn red" href="https://github.com/natlabs3d-hash/tropapeeps-xmas-2026/releases/download/v1/tropapeeps-xmas-2026.zip" download>Download all (132 MB)</a>
   </div>
@@ -71,7 +78,7 @@ dialog button, dialog a { padding: 8px 12px; }
 
 <main id="gallery">
   <header>
-    <div><h2>Tropapeeps Christmas Party 2026</h2><p>NEKDAW_FILMS</p></div>
+    <div class="pop"><h2>Tropapeeps Christmas Party 2026</h2><p>NEKDAW_FILMS</p></div>
     <nav>
       <a href="https://github.com/natlabs3d-hash/tropapeeps-xmas-2026/releases/download/v1/tropapeeps-xmas-2026.zip" download title="Download all, full resolution" aria-label="Download all, full resolution"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg></a>
       <button id="share" title="Share" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M14 5l7 6-7 6v-4c-6 0-9 2-11 6 0-7 4-11 11-11z"/></svg></button>
@@ -125,6 +132,10 @@ $('share').onclick = () => {
   if (navigator.share) navigator.share({ title: document.title, url: location.href }).catch(() => {});
   else navigator.clipboard.writeText(location.href).then(() => alert('Link copied'));
 };
+document.documentElement.classList.add('js');
+// watch the parent: the popping element itself moves, which would flicker at the edge
+document.querySelectorAll('#cover, #gallery header').forEach(box => new IntersectionObserver(([e]) =>
+  box.querySelectorAll('.pop').forEach(el => el.classList.toggle('in', e.isIntersecting)), { threshold: .2 }).observe(box));
 </script>
 </body>
 </html>
