@@ -59,6 +59,8 @@ dialog { opacity: 0; transform: scale(.85); transition: opacity .35s ease-in-out
 dialog[open] { opacity: 1; transform: none; }
 @starting-style { dialog[open] { opacity: 0; transform: scale(.85); } }
 @media (prefers-reduced-motion: reduce) { dialog { transition: none; } }
+dialog > img { grid-area: 1 / 1; }
+#close, dialog .bar { z-index: 1; }
 </style>
 </head>
 <body>
@@ -126,13 +128,43 @@ function show(i) {
   $('count').textContent = `${cur + 1} of ${P.length}`;
   if (!$('box').open) $('box').showModal();
 }
-const stop = () => clearInterval(timer);
+let run = 0;
+const ghosts = () => document.querySelectorAll('.ghost').forEach(g => g.remove());
+const stop = () => { run++; clearTimeout(timer); ghosts(); $('big').getAnimations().forEach(a => a.cancel()); };
+// slideshow: 1s per photo, slow zoom, blurred wipe from the previous one
+async function slide(i, id) {
+  const next = new Image();
+  next.src = `images/large/${P[(i + P.length) % P.length][0]}.jpg`;
+  await next.decode().catch(() => {});
+  if (id !== run) return;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const big = $('big');
+  ghosts();
+  let old;
+  if ($('box').open && !still) {
+    old = big.cloneNode();
+    old.removeAttribute('id');
+    old.className = 'ghost';
+    old.style.transform = getComputedStyle(big).transform;
+    big.before(old);
+  }
+  big.getAnimations().forEach(a => a.cancel());
+  show(i);
+  await big.decode().catch(() => {});
+  if (id !== run) return;
+  if (!still) {
+    big.animate({ transform: ['scale(1)', 'scale(1.12)'] }, { duration: 1500, easing: 'ease-out', fill: 'forwards' });
+    big.animate({ clipPath: ['inset(0 100% 0 0)', 'inset(0 0 0 0)'], filter: ['blur(28px)', 'blur(0px)'] }, { duration: 450, easing: 'ease-in-out' });
+    if (old) old.animate({ filter: ['blur(0px)', 'blur(28px)'], opacity: [1, 0] }, { duration: 450, easing: 'ease-in', fill: 'forwards' }).onfinish = () => old.remove();
+  }
+  timer = setTimeout(() => slide(cur + 1, id), 1000);
+}
 $('prev').onclick = () => { stop(); show(cur - 1); };
 $('next').onclick = () => { stop(); show(cur + 1); };
 $('close').onclick = () => $('box').close();
 $('box').onclose = stop;
 $('box').onkeydown = e => { if (e.key === 'ArrowLeft') $('prev').click(); if (e.key === 'ArrowRight') $('next').click(); };
-$('play').onclick = () => { stop(); show(0); timer = setInterval(() => show(cur + 1), 3500); };
+$('play').onclick = () => { stop(); slide(0, run); };
 $('share').onclick = () => {
   if (navigator.share) navigator.share({ title: document.title, url: location.href }).catch(() => {});
   else navigator.clipboard.writeText(location.href).then(() => alert('Link copied'));
