@@ -159,7 +159,8 @@ function zoomClose() {
   if (r.top < 70 || r.bottom > innerHeight) tile.scrollIntoView({ block: 'center', behavior: 'instant' });
   const shrink = $('big').animate({ transform: ['none', overThumb(cur)] }, { duration: ms(), easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' });
   $('box').classList.remove('lit');
-  shrink.onfinish = () => { $('box').close(); shrink.cancel(); closing = false; };
+  // a timer, not onfinish: a cancelled animation never fires it and the viewer would stay stuck
+  setTimeout(() => { $('box').close(); shrink.cancel(); closing = false; }, ms());
 }
 let run = 0;
 const ghosts = () => document.querySelectorAll('.ghost').forEach(g => g.remove());
