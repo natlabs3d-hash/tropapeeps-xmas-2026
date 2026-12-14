@@ -60,9 +60,10 @@ dialog::backdrop { background: transparent; }
 dialog.lit { background: #f5f5f5; }
 dialog #close, dialog .bar { opacity: 0; transition: opacity .3s ease; }
 dialog.lit #close, dialog.lit .bar { opacity: 1; }
-#big { width: 100%; height: 100%; max-width: 1200px; max-height: 1200px; object-fit: contain; will-change: transform; }
+#big, .ghost { width: 100%; height: 100%; max-width: 1200px; max-height: 1200px; object-fit: contain; will-change: transform; }
 dialog > img { grid-area: 1 / 1; }
 #close, dialog .bar { z-index: 1; }
+dialog { overflow: hidden; }
 </style>
 </head>
 <body>
@@ -165,7 +166,7 @@ function zoomClose() {
 let run = 0;
 const ghosts = () => document.querySelectorAll('.ghost').forEach(g => g.remove());
 const stop = () => { run++; clearTimeout(timer); ghosts(); $('big').getAnimations().forEach(a => a.cancel()); };
-// slideshow: 1s per photo, slow zoom, blurred wipe from the previous one
+// slideshow: 1s per photo, slow zoom, blurred swipe from the previous one
 async function slide(i, id) {
   const next = new Image();
   next.src = `images/large/${P[(i + P.length) % P.length][0]}.jpg`;
@@ -188,8 +189,8 @@ async function slide(i, id) {
   if (id !== run) return;
   if (!still) {
     big.animate({ transform: ['scale(1)', 'scale(1.12)'] }, { duration: 1500, easing: 'ease-out', fill: 'forwards' });
-    big.animate({ clipPath: ['inset(0 100% 0 0)', 'inset(0 0 0 0)'], filter: ['blur(28px)', 'blur(0px)'] }, { duration: 450, easing: 'ease-in-out' });
-    if (old) old.animate({ filter: ['blur(0px)', 'blur(28px)'], opacity: [1, 0] }, { duration: 450, easing: 'ease-in', fill: 'forwards' }).onfinish = () => old.remove();
+    if (old) big.animate({ translate: ['100vw 0', '0 0'], filter: ['blur(28px)', 'blur(0px)'] }, { duration: 450, easing: 'cubic-bezier(.3,0,.2,1)' });
+    if (old) old.animate({ translate: ['0 0', '-100vw 0'], filter: ['blur(0px)', 'blur(28px)'] }, { duration: 450, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }).onfinish = () => old.remove();
   }
   timer = setTimeout(() => slide(cur + 1, id), 1000);
 }
