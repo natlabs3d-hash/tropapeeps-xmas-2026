@@ -63,7 +63,7 @@ dialog.lit #close, dialog.lit .bar { opacity: 1; }
 #big, .ghost { width: 100%; height: 100%; max-width: 1200px; max-height: 1200px; object-fit: contain; will-change: transform; }
 dialog > img { grid-area: 1 / 1; }
 #close, dialog .bar { z-index: 1; }
-dialog { overflow: hidden; }
+dialog { overflow: hidden; touch-action: pinch-zoom; }
 </style>
 </head>
 <body>
@@ -201,6 +201,46 @@ $('box').oncancel = e => { e.preventDefault(); zoomClose(); };
 $('box').onclose = () => { stop(); $('box').classList.remove('lit'); };
 $('box').onkeydown = e => { if (e.key === 'ArrowLeft') $('prev').click(); if (e.key === 'ArrowRight') $('next').click(); };
 $('play').onclick = () => { stop(); slide(0, run); };
+// finger swipe: the photo follows the finger, then slides to the next or previous one
+let x0 = null, y0, dx = 0;
+$('box').addEventListener('touchstart', e => {
+  x0 = e.touches.length === 1 ? e.touches[0].clientX : null;  // two fingers = pinch zoom
+  if (x0 === null) return;
+  y0 = e.touches[0].clientY;
+  dx = 0;
+}, { passive: true });
+$('box').addEventListener('touchmove', e => {
+  if (x0 === null || e.touches.length > 1) return;
+  const x = e.touches[0].clientX - x0;
+  if (Math.abs(x) < 10 || Math.abs(x) < Math.abs(e.touches[0].clientY - y0)) return;
+  if (!dx) stop();
+  dx = x;
+  $('big').style.translate = `${dx}px 0`;
+}, { passive: true });
+const release = () => {
+  const moved = dx, big = $('big');
+  x0 = null;
+  dx = 0;
+  if (!moved) return;
+  big.style.translate = '';
+  const opts = { duration: ms() && 260, easing: 'ease-out' };
+  if (Math.abs(moved) < 50) return void big.animate({ translate: [`${moved}px 0`, '0 0'] }, opts);
+  const dir = moved < 0 ? 1 : -1;
+  const old = big.cloneNode();
+  old.removeAttribute('id');
+  old.className = 'ghost';
+  big.before(old);
+  show(cur + dir);
+  const i = cur, large = big.getAttribute('src'), full = new Image();
+  big.src = `images/thumbnails/${P[i][0]}.jpg`;
+  full.src = large;
+  full.decode().then(() => { if (cur === i) big.src = large; }).catch(() => {});
+  big.animate({ translate: [`${dir * innerWidth + moved}px 0`, '0 0'] }, opts);
+  old.animate({ translate: [`${moved}px 0`, `${-dir * innerWidth}px 0`] }, { ...opts, fill: 'forwards' });
+  setTimeout(() => old.remove(), opts.duration);
+};
+$('box').addEventListener('touchend', release);
+$('box').addEventListener('touchcancel', release);
 $('share').onclick = () => {
   if (navigator.share) navigator.share({ title: document.title, url: location.href }).catch(() => {});
   else navigator.clipboard.writeText(location.href).then(() => alert('Link copied'));
